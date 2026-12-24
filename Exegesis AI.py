@@ -14,17 +14,25 @@ import base64
 import json
 import textwrap
 import io
+from pathlib import Path
 import zipfile
 import xml.etree.ElementTree as ET
 import streamlit.components.v1 as components
 
 # --- Streamlit Page Configuration ---
 st.set_page_config(
-    page_title="Exegesis AI - Advanced Student Platform",
+    page_title="Exegesis AI",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Load the separate UI enhancement script; core app logic remains in Python.
+try:
+    _ui_script = Path(__file__).with_name("exegesis-ui.js").read_text(encoding="utf-8")
+    components.html(f"<script>{_ui_script}</script>", height=0, scrolling=False)
+except (OSError, NameError):
+    pass
 
 
 # =====================================================================
@@ -921,6 +929,20 @@ if not st.session_state["logged_in"]:
 user_name = st.session_state["user_name"]
 user_role = st.session_state["account_type"]
 
+# Determine adult mode from the date of birth recorded during registration.
+_user_profile_for_age = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
+_birth_date_value = _user_profile_for_age.get("birth_date", "")
+try:
+    _birth_date = date.fromisoformat(str(_birth_date_value))
+    _today_for_age = date.today()
+    current_user_age = _today_for_age.year - _birth_date.year - (
+        (_today_for_age.month, _today_for_age.day) < (_birth_date.month, _birth_date.day)
+    )
+except (TypeError, ValueError):
+    current_user_age = None
+is_adult_user = current_user_age is not None and current_user_age >= 18
+st.session_state["is_adult_user"] = is_adult_user
+
 
 # =====================================================================
 # SECTION 8: AUTOMATED BIRTHDAY & 18TH MILESTONE CHECKERS
@@ -1067,11 +1089,12 @@ if user_role == "Student Portal":
 # SECTION 11: SIDEBAR NAVIGATION & ADMIN CONTROLS
 # =====================================================================
 with st.sidebar:
-    st.title("📂 Workspace")
+    st.title("Exegesis AI")
 
     st.session_state["app_mode"] = st.radio(
-        "Select Mode",
-        ["Solo Study / AI Chat", "👥 Friends & Study Groups"]
+        "Navigate",
+        ["Solo Study / AI Chat", "👥 Friends & Study Groups"],
+        label_visibility="collapsed"
     )
 
     st.markdown("---")
@@ -1356,24 +1379,7 @@ with st.sidebar:
 
     st.subheader("⚙️ Account Settings")
 
-    with st.expander("✏️ Edit Exegesis AI Tutor Prompt"):
-        st.caption("Customise the instructions Exegesis AI follows in your chats. Keep safety and school-integrity guidance intact.")
-        edited_tutor_prompt = st.text_area(
-            "Your tutor prompt",
-            value=get_active_tutor_prompt(),
-            height=220,
-            key="editable_tutor_prompt_box"
-        )
-        if st.button("Save Tutor Prompt", key="save_tutor_prompt_button"):
-            if edited_tutor_prompt.strip():
-                st.session_state["tutor_prompt"] = edited_tutor_prompt.strip()
-                save_user_session()
-                st.success("Tutor prompt saved!")
-                st.rerun()
-            else:
-                st.error("Tutor prompt cannot be empty.")
-
-    with st.expander("Update Profile / Password"):
+remove prompt editor    with st.expander("Update Profile / Password"):
         new_name_val = st.text_input(
             "New Full Name",
             value=st.session_state["full_name"]
@@ -2215,11 +2221,114 @@ body:has([data-testid="stSidebar"][aria-expanded="true"]) .exegesis-sticky-discl
     st.markdown(disclaimer_html, unsafe_allow_html=True)
 
 
+DAILY_FACTS = [
+    "A day on Venus is longer than a year on Venus: it rotates more slowly than it orbits the Sun.",
+    "Octopuses have three hearts, blue blood, and neurons distributed throughout their arms.",
+    "A group of flamingos is called a flamboyance.",
+    "Wombats produce cube-shaped droppings, which helps stop them rolling away.",
+    "The Eiffel Tower can become slightly taller in hot weather because metal expands.",
+    "Some turtles can absorb oxygen through specialised tissues near their tails while underwater.",
+    "Sharks are older than trees in Earth's evolutionary history.",
+    "The Moon is slowly moving away from Earth by a few centimetres each year.",
+    "A cloud can weigh hundreds of tonnes, even though its water is spread across a huge volume.",
+    "Honeybees communicate food locations through a movement pattern called a waggle dance.",
+    "Koala fingerprints are remarkably similar to human fingerprints.",
+    "Saturn's average density is lower than water's, so in a sufficiently large ocean it would float.",
+    "A lightning channel can heat the surrounding air hotter than the Sun's visible surface.",
+    "Uranus rotates on its side compared with most planets."
+]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_free_image_models():
+    """Return free image-generation models currently listed by OpenRouter."""
+    try:
+        response = requests.get("https://openrouter.ai/api/v1/images/models", timeout=12)
+        response.raise_for_status()
+        entries = response.json().get("data", [])
+        return sorted({
+            str(item.get("id", "")).strip()
+            for item in entries
+            if str(item.get("id", "")).strip().endswith(":free")
+        })
+    except (requests.RequestException, ValueError, TypeError):
+        return []
+
+
+def render_image_generator():
+    """Opt-in image generation using a currently listed free OpenRouter model."""
+    with st.expander("🎨 Generate an Image", expanded=False):
+        st.caption("Describe an image and create it. This panel uses free models only, so it won't select a paid model.")
+        image_prompt = st.text_area(
+            "Describe the image you want",
+            placeholder="A glowing futuristic city beneath a violet moon...",
+            key="exegesis_image_prompt",
+            max_chars=1800,
+            height=90
+        )
+        free_models = get_free_image_models()
+        if not free_models:
+            st.info("No free image-generation model is currently listed by OpenRouter. This feature will be available here when one is listed.")
+            return
+        selected_model = st.selectbox("Image model", free_models, key="exegesis_image_model")
+        if st.button("✨ Create Image", key="exegesis_create_image", use_container_width=True):
+            if not image_prompt.strip():
+                st.warning("Please describe the image first.")
+                return
+            with st.spinner("Creating your image..."):
+                try:
+                    response = requests.post(
+                        "https://openrouter.ai/api/v1/images",
+                        headers={"Authorization": f"Bearer {FULL_API_KEY}", "Content-Type": "application/json"},
+                        json={"model": selected_model, "prompt": image_prompt.strip(), "response_format": "b64_json", "n": 1},
+                        timeout=180
+                    )
+                    payload = response.json()
+                    response.raise_for_status()
+                    image_item = (payload.get("data") or [{}])[0]
+                    image_b64 = image_item.get("b64_json", "")
+                    image_url = image_item.get("url", "")
+                    if image_b64:
+                        media_type = image_item.get("media_type", "image/png")
+                        image_data = f"data:{media_type};base64,{image_b64}"
+                    elif image_url:
+                        image_data = image_url
+                    else:
+                        raise ValueError("The image service returned no image.")
+                    st.image(image_data, caption="Generated with Exegesis AI", use_container_width=True)
+                    st.session_state["messages"].append({
+                        "role": "assistant",
+                        "content": f"🎨 Generated image for: {image_prompt.strip()}",
+                        "file_data": image_data,
+                        "file_type": "image/png",
+                        "file_name": "exegesis-generated-image.png"
+                    })
+                    save_user_session()
+                except requests.Timeout:
+                    st.error("Image generation took too long. Please try again.")
+                except requests.RequestException:
+                    st.error("The image service is unavailable right now. Please try again later.")
+                except (ValueError, KeyError, IndexError):
+                    st.error("The image service did not return a usable image. Please try again.")
+
+
 def render_solo_study_chat():
 
     st.title(get_personalised_welcome())
+    hero_subtitle = "Ready to explore something new?" if is_adult_user else "Ready to explore, learn and discover?"
+    st.markdown(
+        f'<div class="exegesis-hero"><div class="exegesis-hero-kicker">EXEGESIS AI</div>'
+        f'<div class="exegesis-hero-title">{hero_subtitle}</div>'
+        f'<div class="exegesis-hero-subtitle">Ask anything, discover ideas, and create.</div></div>',
+        unsafe_allow_html=True
+    )
+    _fact_index = date.today().toordinal() % len(DAILY_FACTS)
+    with st.container(border=True):
+        st.markdown("### 💡 Daily Fact")
+        st.write(DAILY_FACTS[_fact_index])
+    render_image_generator()
 
-    if user_role == "Student Portal":
+    if user_role == "Student Portal" and not is_adult_user:
         student_data = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
         student_school = student_data.get("school_name", "")
         student_location = student_data.get("school_location", "")
@@ -2246,12 +2355,10 @@ def render_solo_study_chat():
             else:
                 st.caption("No learning resources have been shared with your class yet.")
 
-    st.subheader("What's on your mind today? 😊")
+    st.subheader("What would you like to explore?" if is_adult_user else "What's on your mind today? 😊")
 
-    st.caption(
-        "💡 Emojis: On laptop/PC press Windows + . "
-        "to open emojis!"
-    )
+    if not is_adult_user:
+        st.caption("💡 Emojis: On laptop/PC press Windows + . to open emojis!")
 
     # ---------------------------------------------------------------
     # DISPLAY EXISTING CHAT MESSAGES
@@ -2299,7 +2406,7 @@ def render_solo_study_chat():
     render_sticky_chat_disclaimer()
     # Streamlit chat_input sends the message with Enter and stays anchored at the bottom.
     prompt = st.chat_input(
-        "Ask a study question... (press Enter to send) 💬",
+        "Message Exegesis AI... (press Enter to send) 💬" if is_adult_user else "Ask a study question... (press Enter to send) 💬",
         accept_file=True,
         file_type=[
             "png", "jpg", "jpeg",
@@ -2451,7 +2558,17 @@ def render_solo_study_chat():
         # PREPARE AI CONVERSATION. Add relevant reference from archived solo chats
         # so a new chat can understand references to earlier conversations.
         cross_chat_memory = build_cross_chat_memory(content_to_send)
-        system_content = get_active_tutor_prompt()
+        if is_adult_user:
+            system_content = (
+                "You are Exegesis AI, a helpful general-purpose assistant for an adult user. "
+                "Be clear, curious, respectful, and useful across everyday topics, creativity, "
+                "technology, writing, planning, and general knowledge. Do not frame the user as "
+                "a student, and do not mention studying, homework, grades, quizzes, schoolwork, "
+                "or tutoring unless the user explicitly brings up that subject. Answer direct "
+                "questions directly and help create or brainstorm content when asked."
+            )
+        else:
+            system_content = get_active_tutor_prompt()
         if cross_chat_memory:
             system_content += "\n\n" + cross_chat_memory
 
