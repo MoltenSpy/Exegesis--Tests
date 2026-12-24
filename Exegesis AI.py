@@ -2240,8 +2240,8 @@ DAILY_FACTS = [
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_free_image_models():
-    """Return free image-generation models currently listed by OpenRouter."""
+def get_image_models():
+    """Return image-generation models currently listed by OpenRouter."""
     try:
         response = requests.get("https://openrouter.ai/api/v1/images/models", timeout=12)
         response.raise_for_status()
@@ -2249,7 +2249,7 @@ def get_free_image_models():
         return sorted({
             str(item.get("id", "")).strip()
             for item in entries
-            if str(item.get("id", "")).strip().endswith(":free")
+            if str(item.get("id", "")).strip()
         })
     except (requests.RequestException, ValueError, TypeError):
         return []
@@ -2258,7 +2258,7 @@ def get_free_image_models():
 def render_image_generator():
     """Opt-in image generation using a currently listed free OpenRouter model."""
     with st.expander("🎨 Generate an Image", expanded=False):
-        st.caption("Describe an image and create it. This panel uses free models only, so it won't select a paid model.")
+        st.caption("Describe an image and create it. Image generation may use your OpenRouter credits; check the selected model's pricing before creating.")
         image_prompt = st.text_area(
             "Describe the image you want",
             placeholder="A glowing futuristic city beneath a violet moon...",
@@ -2266,11 +2266,11 @@ def render_image_generator():
             max_chars=1800,
             height=90
         )
-        free_models = get_free_image_models()
-        if not free_models:
-            st.info("No free image-generation model is currently listed by OpenRouter. This feature will be available here when one is listed.")
+        image_models = get_image_models()
+        if not image_models:
+            st.info("No image-generation models are currently listed by OpenRouter. Please try again later.")
             return
-        selected_model = st.selectbox("Image model", free_models, key="exegesis_image_model")
+        selected_model = st.selectbox("Image model", image_models, key="exegesis_image_model")
         if st.button("✨ Create Image", key="exegesis_create_image", use_container_width=True):
             if not image_prompt.strip():
                 st.warning("Please describe the image first.")
