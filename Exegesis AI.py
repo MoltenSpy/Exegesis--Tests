@@ -1340,6 +1340,75 @@ def render_admin_panel():
 
 
 
+
+def render_profile_page():
+    st.title("👤 Your Profile")
+    st.caption("Manage your profile picture and personal details.")
+    with st.container(border=True):
+        st.subheader("Profile Picture")
+        uploaded_profile = st.file_uploader(
+            "Upload a profile photo",
+            type=["png", "jpg", "jpeg"],
+            key="profile_page_uploader"
+        )
+        if uploaded_profile:
+            pic_bytes = base64.b64encode(uploaded_profile.read()).decode("utf-8")
+            st.session_state["profile_pic"] = f"data:image/png;base64,{pic_bytes}"
+            save_user_session()
+            st.success("Profile picture updated!")
+        if st.session_state.get("profile_pic"):
+            st.image(st.session_state["profile_pic"], width=112)
+        else:
+            st.caption("No profile picture has been added yet.")
+    with st.container(border=True):
+        st.subheader("Personal information")
+        st.text_input("Username", value=user_name, disabled=True)
+        st.text_input("Full name", value=st.session_state.get("full_name", ""), disabled=True)
+
+
+def render_account_settings_page():
+    st.title("⚙️ Account Settings")
+    st.caption("Update your account details and password.")
+    with st.container(border=True):
+        st.subheader("Update your name")
+        new_name_val = st.text_input(
+            "New Full Name",
+            value=st.session_state["full_name"],
+            key="account_new_full_name"
+        )
+        if st.button("Save Full Name", key="account_save_full_name"):
+            if new_name_val.strip():
+                st.session_state["full_name"] = new_name_val.strip()
+                db.collection("users").document(user_name).update({
+                    "full_name": new_name_val.strip()
+                })
+                st.success("Full name updated successfully!")
+            else:
+                st.error("Full name cannot be empty.")
+    with st.container(border=True):
+        st.subheader("Change password")
+        new_pass_val = st.text_input(
+            "New Password",
+            type="password",
+            key="account_new_password"
+        )
+        confirm_pass_val = st.text_input(
+            "Confirm New Password",
+            type="password",
+            key="account_confirm_password"
+        )
+        if st.button("Change Password", key="account_change_password"):
+            if not new_pass_val or not confirm_pass_val:
+                st.error("Password fields cannot be empty.")
+            elif new_pass_val != confirm_pass_val:
+                st.error("Passwords do not match.")
+            else:
+                db.collection("users").document(user_name).update({
+                    "password": new_pass_val
+                })
+                st.success("Password updated successfully!")
+
+
 # =====================================================================
 # SECTION 11: SIDEBAR NAVIGATION & ADMIN CONTROLS
 # =====================================================================
@@ -1347,7 +1416,7 @@ def render_admin_panel():
 current_user_doc = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
 current_admin_role = current_user_doc.get("admin_role", "user")
 is_admin_user = user_name == "MoltenSpy" or current_admin_role in ["admin", "super_admin"]
-nav_options = ["Solo Study / AI Chat", "👥 Friends & Study Groups"]
+nav_options = ["Solo Study / AI Chat", "👥 Friends & Study Groups", "👤 Profile", "⚙️ Account Settings"]
 if is_admin_user:
     nav_options.append("👑 Admin Panel")
 elif st.session_state.get("app_mode") == "👑 Admin Panel":
@@ -1365,83 +1434,7 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    if st.session_state["app_mode"] != "👑 Admin Panel":
-
-        with st.expander("👤 Profile", expanded=False):
-            st.subheader("👤 Profile Picture")
-
-            uploaded_profile = st.file_uploader(
-                "Upload Photo",
-                type=["png", "jpg", "jpeg"],
-                key="sidebar_profile_uploader"
-            )
-
-            if uploaded_profile:
-                pic_bytes = base64.b64encode(
-                    uploaded_profile.read()
-                ).decode("utf-8")
-
-                st.session_state["profile_pic"] = (
-                    f"data:image/png;base64,{pic_bytes}"
-                )
-
-                save_user_session()
-                st.success("Profile picture updated!")
-
-            if st.session_state["profile_pic"]:
-                st.image(
-                    st.session_state["profile_pic"],
-                    width=80
-                )
-
-            st.markdown("---")
-
-        st.subheader("⚙️ Account Settings")
-
-        with st.expander("Update Profile / Password"):
-            new_name_val = st.text_input(
-                "New Full Name",
-                value=st.session_state["full_name"]
-            )
-
-            if st.button("Update Full Name"):
-                if new_name_val.strip():
-                    st.session_state["full_name"] = new_name_val.strip()
-
-                    db.collection("users").document(user_name).update({
-                        "full_name": new_name_val.strip()
-                    })
-
-                    st.success("Full name updated successfully!")
-
-                else:
-                    st.error("Full name cannot be empty.")
-
-            st.markdown("---")
-
-            new_pass_val = st.text_input(
-                "New Password",
-                type="password"
-            )
-
-            confirm_pass_val = st.text_input(
-                "Confirm New Password",
-                type="password"
-            )
-
-            if st.button("Change Password"):
-                if not new_pass_val or not confirm_pass_val:
-                    st.error("Password fields cannot be empty.")
-
-                elif new_pass_val != confirm_pass_val:
-                    st.error("Passwords do not match.")
-
-                else:
-                    db.collection("users").document(user_name).update({
-                        "password": new_pass_val
-                    })
-
-                    st.success("Password updated successfully!")
+    if st.session_state["app_mode"] not in ["👑 Admin Panel", "👤 Profile", "⚙️ Account Settings"]:
 
         st.markdown("---")
 
@@ -3277,6 +3270,14 @@ def render_group_study_chats():
 if st.session_state["app_mode"] == "👑 Admin Panel":
 
     render_admin_panel()
+
+elif st.session_state["app_mode"] == "👤 Profile":
+
+    render_profile_page()
+
+elif st.session_state["app_mode"] == "⚙️ Account Settings":
+
+    render_account_settings_page()
 
 elif st.session_state["app_mode"] == "Solo Study / AI Chat":
 
