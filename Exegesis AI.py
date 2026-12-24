@@ -1379,7 +1379,7 @@ with st.sidebar:
 
     st.subheader("⚙️ Account Settings")
 
-remove prompt editor    with st.expander("Update Profile / Password"):
+    with st.expander("Update Profile / Password"):
         new_name_val = st.text_input(
             "New Full Name",
             value=st.session_state["full_name"]
