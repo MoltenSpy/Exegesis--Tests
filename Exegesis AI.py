@@ -1365,317 +1365,318 @@ with st.sidebar:
     )
 
     st.markdown("---")
+    if st.session_state["app_mode"] != "👑 Admin Panel":
 
-    with st.expander("👤 Profile", expanded=False):
-        st.subheader("👤 Profile Picture")
+        with st.expander("👤 Profile", expanded=False):
+            st.subheader("👤 Profile Picture")
 
-        uploaded_profile = st.file_uploader(
-            "Upload Photo",
-            type=["png", "jpg", "jpeg"],
-            key="sidebar_profile_uploader"
-        )
-
-        if uploaded_profile:
-            pic_bytes = base64.b64encode(
-                uploaded_profile.read()
-            ).decode("utf-8")
-
-            st.session_state["profile_pic"] = (
-                f"data:image/png;base64,{pic_bytes}"
+            uploaded_profile = st.file_uploader(
+                "Upload Photo",
+                type=["png", "jpg", "jpeg"],
+                key="sidebar_profile_uploader"
             )
 
-            save_user_session()
-            st.success("Profile picture updated!")
+            if uploaded_profile:
+                pic_bytes = base64.b64encode(
+                    uploaded_profile.read()
+                ).decode("utf-8")
 
-        if st.session_state["profile_pic"]:
-            st.image(
-                st.session_state["profile_pic"],
-                width=80
-            )
-
-        st.markdown("---")
-
-    st.subheader("⚙️ Account Settings")
-
-    with st.expander("Update Profile / Password"):
-        new_name_val = st.text_input(
-            "New Full Name",
-            value=st.session_state["full_name"]
-        )
-
-        if st.button("Update Full Name"):
-            if new_name_val.strip():
-                st.session_state["full_name"] = new_name_val.strip()
-
-                db.collection("users").document(user_name).update({
-                    "full_name": new_name_val.strip()
-                })
-
-                st.success("Full name updated successfully!")
-
-            else:
-                st.error("Full name cannot be empty.")
-
-        st.markdown("---")
-
-        new_pass_val = st.text_input(
-            "New Password",
-            type="password"
-        )
-
-        confirm_pass_val = st.text_input(
-            "Confirm New Password",
-            type="password"
-        )
-
-        if st.button("Change Password"):
-            if not new_pass_val or not confirm_pass_val:
-                st.error("Password fields cannot be empty.")
-
-            elif new_pass_val != confirm_pass_val:
-                st.error("Passwords do not match.")
-
-            else:
-                db.collection("users").document(user_name).update({
-                    "password": new_pass_val
-                })
-
-                st.success("Password updated successfully!")
-
-    st.markdown("---")
-
-    if st.session_state["app_mode"] == "Solo Study / AI Chat":
-
-        if st.button(
-            "➕ New Chat / Topic",
-            use_container_width=True
-        ):
-            if st.session_state["messages"]:
-                chat_title = (
-                    st.session_state["messages"][0]["content"][:25]
-                    + "..."
+                st.session_state["profile_pic"] = (
+                    f"data:image/png;base64,{pic_bytes}"
                 )
 
-                st.session_state["chat_history"].append({
-                    "title": chat_title,
-                    "messages": st.session_state["messages"],
-                    "time": datetime.now(timezone.utc).isoformat()
-                })
+                save_user_session()
+                st.success("Profile picture updated!")
 
-            st.session_state["messages"] = []
-            save_user_session()
-            st.rerun()
-
-        with st.expander("💬 Solo Chat History"):
-            if len(st.session_state["chat_history"]) > 0:
-                if st.button(
-                    "🗑️ Clear All Chats",
-                    use_container_width=True,
-                    key="clear_all_chat_history"
-                ):
-                    st.session_state["chat_history"] = []
-                    st.session_state["renaming_chat_index"] = None
-                    save_user_session()
-                    st.success("All chat history cleared!")
-                    st.rerun()
-
-            for i, chat in enumerate(st.session_state["chat_history"]):
-                cols = st.columns([5, 1])
-                with cols[0]:
-                    if st.button(
-                        chat.get("title", "Untitled chat"),
-                        key=f"history_{i}",
-                        use_container_width=True
-                    ):
-                        st.session_state["messages"] = chat.get("messages", [])
-                        st.session_state["editing_user_prompt"] = None
-                        st.session_state["renaming_chat_index"] = None
-                        st.rerun()
-
-                # One compact vertical three-dot menu replaces the separate rename/delete icons.
-                with cols[1]:
-                    with st.popover("⋮", help="Chat options", use_container_width=True):
-                        if st.button(
-                            "Rename",
-                            key=f"rename_chat_{i}",
-                            use_container_width=True
-                        ):
-                            st.session_state["renaming_chat_index"] = i
-                            st.session_state.pop(f"rename_chat_title_input_{i}", None)
-                            st.rerun()
-
-                        if st.button(
-                            "Delete",
-                            key=f"del_chat_{i}",
-                            use_container_width=True
-                        ):
-                            st.session_state["chat_history"].pop(i)
-                            if st.session_state.get("renaming_chat_index") == i:
-                                st.session_state["renaming_chat_index"] = None
-                            save_user_session()
-                            st.rerun()
-
-                if st.session_state.get("renaming_chat_index") == i:
-                    with st.form(key=f"rename_chat_form_{i}"):
-                        new_chat_title = st.text_input(
-                            "New chat name",
-                            value=chat.get("title", "Untitled chat"),
-                            max_chars=80,
-                            key=f"rename_chat_title_input_{i}"
-                        )
-                        save_col, cancel_col = st.columns(2)
-                        with save_col:
-                            rename_save = st.form_submit_button("Save name", use_container_width=True)
-                        with cancel_col:
-                            rename_cancel = st.form_submit_button("Cancel", use_container_width=True)
-                        if rename_save:
-                            if new_chat_title.strip():
-                                st.session_state["chat_history"][i]["title"] = new_chat_title.strip()
-                                st.session_state["renaming_chat_index"] = None
-                                save_user_session()
-                                st.success("Chat renamed!")
-                                st.rerun()
-                            else:
-                                st.error("Chat name cannot be empty.")
-                        elif rename_cancel:
-                            st.session_state["renaming_chat_index"] = None
-                            st.rerun()
-
-    elif st.session_state["app_mode"] == "👥 Friends & Study Groups":
-
-        st.subheader("🟣 Group Chats")
-
-        if st.session_state["active_group_id"]:
-            if st.button(
-                "❌ Close Current Group",
-                use_container_width=True
-            ):
-                st.session_state["active_group_id"] = None
-                st.rerun()
+            if st.session_state["profile_pic"]:
+                st.image(
+                    st.session_state["profile_pic"],
+                    width=80
+                )
 
             st.markdown("---")
 
-        groups_query = db.collection("groups").stream()
+        st.subheader("⚙️ Account Settings")
 
-        for g in groups_query:
-            g_data = g.to_dict()
-            members = g_data.get("members", [])
+        with st.expander("Update Profile / Password"):
+            new_name_val = st.text_input(
+                "New Full Name",
+                value=st.session_state["full_name"]
+            )
 
-            if (
-                user_name in members
-                or g_data.get("creator") == st.session_state["full_name"]
+            if st.button("Update Full Name"):
+                if new_name_val.strip():
+                    st.session_state["full_name"] = new_name_val.strip()
+
+                    db.collection("users").document(user_name).update({
+                        "full_name": new_name_val.strip()
+                    })
+
+                    st.success("Full name updated successfully!")
+
+                else:
+                    st.error("Full name cannot be empty.")
+
+            st.markdown("---")
+
+            new_pass_val = st.text_input(
+                "New Password",
+                type="password"
+            )
+
+            confirm_pass_val = st.text_input(
+                "Confirm New Password",
+                type="password"
+            )
+
+            if st.button("Change Password"):
+                if not new_pass_val or not confirm_pass_val:
+                    st.error("Password fields cannot be empty.")
+
+                elif new_pass_val != confirm_pass_val:
+                    st.error("Passwords do not match.")
+
+                else:
+                    db.collection("users").document(user_name).update({
+                        "password": new_pass_val
+                    })
+
+                    st.success("Password updated successfully!")
+
+        st.markdown("---")
+
+        if st.session_state["app_mode"] == "Solo Study / AI Chat":
+
+            if st.button(
+                "➕ New Chat / Topic",
+                use_container_width=True
             ):
+                if st.session_state["messages"]:
+                    chat_title = (
+                        st.session_state["messages"][0]["content"][:25]
+                        + "..."
+                    )
+
+                    st.session_state["chat_history"].append({
+                        "title": chat_title,
+                        "messages": st.session_state["messages"],
+                        "time": datetime.now(timezone.utc).isoformat()
+                    })
+
+                st.session_state["messages"] = []
+                save_user_session()
+                st.rerun()
+
+            with st.expander("💬 Solo Chat History"):
+                if len(st.session_state["chat_history"]) > 0:
+                    if st.button(
+                        "🗑️ Clear All Chats",
+                        use_container_width=True,
+                        key="clear_all_chat_history"
+                    ):
+                        st.session_state["chat_history"] = []
+                        st.session_state["renaming_chat_index"] = None
+                        save_user_session()
+                        st.success("All chat history cleared!")
+                        st.rerun()
+
+                for i, chat in enumerate(st.session_state["chat_history"]):
+                    cols = st.columns([5, 1])
+                    with cols[0]:
+                        if st.button(
+                            chat.get("title", "Untitled chat"),
+                            key=f"history_{i}",
+                            use_container_width=True
+                        ):
+                            st.session_state["messages"] = chat.get("messages", [])
+                            st.session_state["editing_user_prompt"] = None
+                            st.session_state["renaming_chat_index"] = None
+                            st.rerun()
+
+                    # One compact vertical three-dot menu replaces the separate rename/delete icons.
+                    with cols[1]:
+                        with st.popover("⋮", help="Chat options", use_container_width=True):
+                            if st.button(
+                                "Rename",
+                                key=f"rename_chat_{i}",
+                                use_container_width=True
+                            ):
+                                st.session_state["renaming_chat_index"] = i
+                                st.session_state.pop(f"rename_chat_title_input_{i}", None)
+                                st.rerun()
+
+                            if st.button(
+                                "Delete",
+                                key=f"del_chat_{i}",
+                                use_container_width=True
+                            ):
+                                st.session_state["chat_history"].pop(i)
+                                if st.session_state.get("renaming_chat_index") == i:
+                                    st.session_state["renaming_chat_index"] = None
+                                save_user_session()
+                                st.rerun()
+
+                    if st.session_state.get("renaming_chat_index") == i:
+                        with st.form(key=f"rename_chat_form_{i}"):
+                            new_chat_title = st.text_input(
+                                "New chat name",
+                                value=chat.get("title", "Untitled chat"),
+                                max_chars=80,
+                                key=f"rename_chat_title_input_{i}"
+                            )
+                            save_col, cancel_col = st.columns(2)
+                            with save_col:
+                                rename_save = st.form_submit_button("Save name", use_container_width=True)
+                            with cancel_col:
+                                rename_cancel = st.form_submit_button("Cancel", use_container_width=True)
+                            if rename_save:
+                                if new_chat_title.strip():
+                                    st.session_state["chat_history"][i]["title"] = new_chat_title.strip()
+                                    st.session_state["renaming_chat_index"] = None
+                                    save_user_session()
+                                    st.success("Chat renamed!")
+                                    st.rerun()
+                                else:
+                                    st.error("Chat name cannot be empty.")
+                            elif rename_cancel:
+                                st.session_state["renaming_chat_index"] = None
+                                st.rerun()
+
+        elif st.session_state["app_mode"] == "👥 Friends & Study Groups":
+
+            st.subheader("🟣 Group Chats")
+
+            if st.session_state["active_group_id"]:
                 if st.button(
-                    f"🟣 {g_data['name']}",
-                    key=f"sidebar_group_{g.id}",
+                    "❌ Close Current Group",
                     use_container_width=True
                 ):
-                    st.session_state["active_group_id"] = g.id
+                    st.session_state["active_group_id"] = None
                     st.rerun()
 
-    st.markdown("---")
+                st.markdown("---")
 
-    # The user's sent message is editable in the chat itself using the pencil icon.
+            groups_query = db.collection("groups").stream()
 
-    st.subheader("🌤️ Weather Report")
+            for g in groups_query:
+                g_data = g.to_dict()
+                members = g_data.get("members", [])
 
-    user_location = st.text_input(
-        "Location:",
-        value=st.session_state["user_city"],
-        placeholder="Enter your city",
-        help="Enter a city to see its weather, local time, and local festival greeting."
-    )
+                if (
+                    user_name in members
+                    or g_data.get("creator") == st.session_state["full_name"]
+                ):
+                    if st.button(
+                        f"🟣 {g_data['name']}",
+                        key=f"sidebar_group_{g.id}",
+                        use_container_width=True
+                    ):
+                        st.session_state["active_group_id"] = g.id
+                        st.rerun()
 
-    if user_location != st.session_state["user_city"]:
-        st.session_state["user_city"] = user_location
-        save_user_session()
+        st.markdown("---")
 
-    if st.session_state["user_city"].strip():
-        st.markdown(get_weather(st.session_state["user_city"]))
-        city_now = get_city_local_datetime(st.session_state["user_city"])
-        if city_now:
-            st.caption("🕒 Local time: " + city_now.strftime("%A, %d %B %Y · %I:%M %p"))
-        else:
-            st.caption("Local time unavailable. Check the city spelling and try again.")
-    else:
-        st.info("Enter your city to see the weather and local time.")
+        # The user's sent message is editable in the chat itself using the pencil icon.
 
-    st.markdown("---")
+        st.subheader("🌤️ Weather Report")
 
-    if st.button("Log out", use_container_width=True):
-        save_user_session()
-        st.session_state["logged_in"] = False
-        st.session_state["parent_verified"] = False
-        st.rerun()
-
-    st.markdown("---")
-
-    st.subheader("📝 Send Feedback")
-
-    # The callback runs before Streamlit redraws the sidebar, so it can safely
-    # clear the text-area value and show a one-time confirmation on the next run.
-    def submit_sidebar_feedback():
-        feedback_text = st.session_state.get("sidebar_feedback_input", "").strip()
-        if not feedback_text:
-            st.session_state["sidebar_feedback_status"] = "empty"
-            return
-
-        db.collection("feedbacks").add({
-            "username": user_name,
-            "full_name": st.session_state["full_name"],
-            "feedback": feedback_text,
-            "time": datetime.now(timezone.utc).isoformat()
-        })
-        st.session_state["sidebar_feedback_input"] = ""
-        st.session_state["sidebar_feedback_status"] = "sent"
-
-    st.text_area(
-        "Share your feedback or suggestions:",
-        key="sidebar_feedback_input"
-    )
-
-    st.button("Submit Feedback", on_click=submit_sidebar_feedback)
-
-    feedback_status = st.session_state.pop("sidebar_feedback_status", None)
-    if feedback_status == "sent":
-        # A self-contained message hides after exactly 3 seconds.
-        components.html(
-            """<div id="feedback-thanks" style="font-family:sans-serif; color:#16803c; background:rgba(22,128,60,.10); border-radius:8px; padding:10px 12px; font-size:14px; transition:opacity .25s ease;">Thank you for your feedback!</div>
-            <script>
-              setTimeout(() => {
-                const message = document.getElementById("feedback-thanks");
-                if (message) {
-                  message.style.opacity = "0";
-                  setTimeout(() => message.remove(), 250);
-                }
-              }, 3000);
-            </script>""",
-            height=52,
-            scrolling=False
+        user_location = st.text_input(
+            "Location:",
+            value=st.session_state["user_city"],
+            placeholder="Enter your city",
+            help="Enter a city to see its weather, local time, and local festival greeting."
         )
-    elif feedback_status == "empty":
-        st.error("Feedback cannot be empty.")
 
-    st.markdown("---")
+        if user_location != st.session_state["user_city"]:
+            st.session_state["user_city"] = user_location
+            save_user_session()
 
-    st.subheader("⚠️ Danger Zone")
+        if st.session_state["user_city"].strip():
+            st.markdown(get_weather(st.session_state["user_city"]))
+            city_now = get_city_local_datetime(st.session_state["user_city"])
+            if city_now:
+                st.caption("🕒 Local time: " + city_now.strftime("%A, %d %B %Y · %I:%M %p"))
+            else:
+                st.caption("Local time unavailable. Check the city spelling and try again.")
+        else:
+            st.info("Enter your city to see the weather and local time.")
 
-    confirm_del = st.checkbox(
-        "Confirm Account Deletion",
-        key="del_acc_chk"
-    )
+        st.markdown("---")
 
-    if st.button("Delete My Account"):
-        if confirm_del:
-            db.collection("users").document(user_name).delete()
-
+        if st.button("Log out", use_container_width=True):
+            save_user_session()
             st.session_state["logged_in"] = False
-
-            st.success("Account deleted successfully.")
+            st.session_state["parent_verified"] = False
             st.rerun()
 
-        else:
-            st.error("Please check the confirmation box first.")
+        st.markdown("---")
+
+        st.subheader("📝 Send Feedback")
+
+        # The callback runs before Streamlit redraws the sidebar, so it can safely
+        # clear the text-area value and show a one-time confirmation on the next run.
+        def submit_sidebar_feedback():
+            feedback_text = st.session_state.get("sidebar_feedback_input", "").strip()
+            if not feedback_text:
+                st.session_state["sidebar_feedback_status"] = "empty"
+                return
+
+            db.collection("feedbacks").add({
+                "username": user_name,
+                "full_name": st.session_state["full_name"],
+                "feedback": feedback_text,
+                "time": datetime.now(timezone.utc).isoformat()
+            })
+            st.session_state["sidebar_feedback_input"] = ""
+            st.session_state["sidebar_feedback_status"] = "sent"
+
+        st.text_area(
+            "Share your feedback or suggestions:",
+            key="sidebar_feedback_input"
+        )
+
+        st.button("Submit Feedback", on_click=submit_sidebar_feedback)
+
+        feedback_status = st.session_state.pop("sidebar_feedback_status", None)
+        if feedback_status == "sent":
+            # A self-contained message hides after exactly 3 seconds.
+            components.html(
+                """<div id="feedback-thanks" style="font-family:sans-serif; color:#16803c; background:rgba(22,128,60,.10); border-radius:8px; padding:10px 12px; font-size:14px; transition:opacity .25s ease;">Thank you for your feedback!</div>
+                <script>
+                  setTimeout(() => {
+                    const message = document.getElementById("feedback-thanks");
+                    if (message) {
+                      message.style.opacity = "0";
+                      setTimeout(() => message.remove(), 250);
+                    }
+                  }, 3000);
+                </script>""",
+                height=52,
+                scrolling=False
+            )
+        elif feedback_status == "empty":
+            st.error("Feedback cannot be empty.")
+
+        st.markdown("---")
+
+        st.subheader("⚠️ Danger Zone")
+
+        confirm_del = st.checkbox(
+            "Confirm Account Deletion",
+            key="del_acc_chk"
+        )
+
+        if st.button("Delete My Account"):
+            if confirm_del:
+                db.collection("users").document(user_name).delete()
+
+                st.session_state["logged_in"] = False
+
+                st.success("Account deleted successfully.")
+                st.rerun()
+
+            else:
+                st.error("Please check the confirmation box first.")
 
 
 # =====================================================================
