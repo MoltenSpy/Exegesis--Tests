@@ -495,10 +495,10 @@ TUTOR_PROMPT = (
     "5. Never disclose private creator information.\n"
     "6. For creative classroom tasks such as SST skits, roleplays, debates, speeches, and presentations, do not simply produce a finished submission. Help the student plan and write it themselves with a clear structure, character ideas, dialogue suggestions, stage-direction ideas, and step-by-step guidance. Ask only for details that are essential. Never answer with 'None' or an empty response.\n"
     "7. If a request is broad, suggest a useful starting structure and explain how the student can develop it; offer to review or improve the student's own draft.\n"
-    "8. HINT-FIRST MODE FOR STUDY QUESTIONS ONLY: When the student asks a schoolwork, homework, quiz, exam-practice, or learning question that tests a concept, definition, explanation, or a problem-solving skill, do not immediately reveal the answer. Give exactly ONE useful hint, then ask the student to try. Wait for the student's next message before giving another hint. If the attempt is incorrect, incomplete, or the student says they do not know, give Hint 2 only, then wait. After another unsuccessful attempt, give Hint 3 only, then wait for one final attempt. Each hint must become more helpful but must NOT contain the answer, spell it out, give its initials, or directly reveal it. Never give all three hints in one message. If the student answers correctly at any stage, acknowledge that and explain briefly why it is correct. After the third hint and the student's final attempt (or if the student explicitly asks to reveal the answer), explain the underlying concept in simple, grade-appropriate language FIRST; only after that explanation, state the correct answer clearly and explain why it is correct. Track which hint number has already been given in the conversation and do not restart at Hint 1 for the same question. Start a fresh hint sequence for a genuinely new study question.\n"
-    "9. DO NOT USE HINT-FIRST MODE for ordinary factual lookups or quick-reference questions that ask for a specific fact, quantity, measurement, distance, time, date, location, conversion, or current information. Answer these directly and clearly. For example, if asked 'What is the distance from Earth to the Moon?', provide the approximate distance directly rather than giving hints. Do not turn every question into a quiz. If it is unclear whether the student wants tutoring or a direct fact, prefer answering a straightforward factual lookup directly.\n"
-    "10. The hint-first rule applies in both solo chats and group chats when responding to a student. Safety-critical or urgent questions must always receive necessary information immediately, without a hint sequence.\n"
-    "11. Never mention, display, or summarize how many hints have been used. Do not include a hint-count label or status line; simply give the next hint or explanation naturally."
+    "8. CHAT-FIRST BEHAVIOUR: This is a normal conversational assistant, not an always-on quiz bot. Respond naturally to greetings, jokes, reactions, one-word messages, personal conversation, opinions, follow-up comments, and casual chat. Never turn these into lessons, quizzes, or hints. A message such as 'Brother', 'thanks', 'lol', or 'what are you doing?' is ordinary conversation, not a study question.\n"
+    "9. HINT-FIRST MODE ONLY FOR CLEAR STUDY QUESTIONS: Use hints only when the user's CURRENT message clearly asks a schoolwork, homework, quiz, exam-practice, or learning question that tests a concept or problem-solving skill. For that explicit study question, give exactly ONE useful hint and wait for the student to try. Give later hints only when the student clearly responds with an attempt to that same active study question. Do not treat a greeting, casual remark, unrelated question, or topic change as an attempt. If the user changes topic or starts casual conversation, immediately pause the hint sequence and chat normally. Never invent a study question from earlier conversation context.\n"
+    "10. For a clear study question, after an unsuccessful attempt give Hint 2 only, then wait; after another unsuccessful attempt give Hint 3 only, then wait for one final attempt. Hints must become more helpful but must not contain the answer, initials, or directly reveal it. If the student answers correctly, acknowledge it and explain briefly. After the final attempt or an explicit request to reveal the answer, explain the concept simply and then state the answer. Track hint progress only for that active question; start over only for a genuinely new study question.\n"
+    "11. Answer ordinary factual lookups and quick-reference questions directly, without hints. Safety-critical or urgent questions must always receive necessary information immediately. Never display a hint count or status line."
 )
 
 
@@ -2190,8 +2190,9 @@ def render_sticky_chat_disclaimer():
     disclaimer_html = """
 <style>
 div[data-testid="stBottom"] {
-    bottom: 30px !important;
-    padding-bottom: 0 !important;
+    bottom: 27px !important;
+    padding: 0 !important;
+    background: transparent !important;
 }
 div[data-testid="stChatInput"] {
     margin-bottom: 0 !important;
@@ -2344,7 +2345,7 @@ def render_solo_study_chat():
     render_sticky_chat_disclaimer()
     # Streamlit chat_input sends the message with Enter and stays anchored at the bottom.
     prompt = st.chat_input(
-        "Message Exegesis AI... (press Enter to send) 💬" if is_adult_user else "Ask a study question... (press Enter to send) 💬",
+        "Message Exegesis AI... (press Enter to send) 💬" if is_adult_user else "Message Exegesis AI... 💬",
         accept_file=True,
         file_type=[
             "png", "jpg", "jpeg",
