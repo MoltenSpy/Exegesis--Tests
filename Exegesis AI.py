@@ -1098,245 +1098,245 @@ def render_admin_panel():
 
     st.title("👑 Admin Center")
     st.caption("Moderation, reports, feedback and account permissions.")
-        st.subheader("👑 Admin Control Panel")
+    st.subheader("👑 Admin Control Panel")
 
-        feedbacks = list(db.collection("feedbacks").stream())
+    feedbacks = list(db.collection("feedbacks").stream())
 
-        if len(feedbacks) >= 10:
-            st.markdown("### 📊 Feedback Summary (10+ Received)")
+    if len(feedbacks) >= 10:
+        st.markdown("### 📊 Feedback Summary (10+ Received)")
 
-            fb_texts = [
-                f.to_dict().get("feedback", "")
-                for f in feedbacks
-            ]
+        fb_texts = [
+            f.to_dict().get("feedback", "")
+            for f in feedbacks
+        ]
 
-            st.info(
-                f"Total Feedbacks: {len(feedbacks)}\n\n"
-                f'Latest Feedback Sample: "{fb_texts[-1]}"'
+        st.info(
+            f"Total Feedbacks: {len(feedbacks)}\n\n"
+            f'Latest Feedback Sample: "{fb_texts[-1]}"'
+        )
+
+        if st.button("Clear Feedback Archive"):
+            for f in feedbacks:
+                db.collection("feedbacks").document(f.id).delete()
+
+            # Re-run so the now-empty archive section disappears immediately.
+            st.rerun()
+
+    st.markdown("### 🚨 Violation Reports")
+
+    reports = list(db.collection("violations").stream())
+
+    if not reports:
+        st.info("No violation reports right now!")
+
+    else:
+        for rep in reports:
+            rep_data = rep.to_dict()
+            u_target = rep_data.get("username", "Unknown")
+            v_count = rep_data.get("count", 1)
+            last_msg = rep_data.get("last_message", "")
+            categories = rep_data.get("categories", [])
+            severity = rep_data.get("severity", "standard")
+
+            st.markdown(
+                f"👤 **{u_target}** | **Reports:** {v_count} | **Severity:** {severity.title()}"
             )
+            if categories:
+                st.caption("Detected: " + ", ".join(categories))
+            st.caption(f'Last reported message: "{last_msg}"')
 
-            if st.button("Clear Feedback Archive"):
-                for f in feedbacks:
-                    db.collection("feedbacks").document(f.id).delete()
+            c1, c2, c3, c4 = st.columns(4)
 
-                # Re-run so the now-empty archive section disappears immediately.
-                st.rerun()
+            with c1:
+                if st.button("⚠️ Warn", key=f"warn_{rep.id}"):
+                    db.collection("user_warnings").document(
+                        u_target
+                    ).set({
+                        "message": (
+                            "You have been flagged for inappropriate "
+                            "language. Please follow the community rules."
+                        ),
+                        "time": datetime.now(timezone.utc).isoformat()
+                    })
 
-        st.markdown("### 🚨 Violation Reports")
+                    db.collection("violations").document(
+                        rep.id
+                    ).delete()
 
-        reports = list(db.collection("violations").stream())
+                    st.success(f"Warning sent to {u_target}!")
 
-        if not reports:
-            st.info("No violation reports right now!")
+            with c2:
+                if st.button("⏸️ Suspend", key=f"sus_{rep.id}"):
+                    db.collection("account_actions").document(
+                        u_target
+                    ).set({
+                        "type": "suspended",
+                        "reason": (
+                            f"Repeated inappropriate language "
+                            f"({v_count} times)."
+                        ),
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    })
+
+                    db.collection("violations").document(
+                        rep.id
+                    ).delete()
+
+                    st.success(f"Suspended {u_target}!")
+
+            with c3:
+                if st.button("🚫 Ban", key=f"ban_{rep.id}"):
+                    db.collection("account_actions").document(
+                        u_target
+                    ).set({
+                        "type": "banned",
+                        "reason": (
+                            f"Exceeded inappropriate behaviour limit "
+                            f"({v_count} violations)."
+                        ),
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    })
+
+                    db.collection("violations").document(
+                        rep.id
+                    ).delete()
+
+                    st.success(f"Banned {u_target}!")
+
+            with c4:
+                if st.button("❌ Dismiss", key=f"dismiss_{rep.id}"):
+                    db.collection("violations").document(
+                        rep.id
+                    ).delete()
+
+                    st.success(f"Report dismissed for {u_target}!")
+
+            st.markdown("---")
+
+    target_user = st.text_input(
+        "Target Username",
+        key="admin_target"
+    )
+
+    action_type = st.selectbox(
+        "Action",
+        [
+            "Ban Account",
+            "Suspend Account",
+            "Unban / Remove Action",
+            "Make Admin (Moderator)",
+            "Make Super Admin",
+            "Remove Admin Role"
+        ]
+    )
+
+    action_reason = st.text_area(
+        "Reason",
+        key="admin_reason"
+    )
+
+    if st.button("Apply Action", use_container_width=True):
+        clean_target = target_user.strip()
+
+        if not clean_target:
+            st.error("Please enter a username.")
 
         else:
-            for rep in reports:
-                rep_data = rep.to_dict()
-                u_target = rep_data.get("username", "Unknown")
-                v_count = rep_data.get("count", 1)
-                last_msg = rep_data.get("last_message", "")
-                categories = rep_data.get("categories", [])
-                severity = rep_data.get("severity", "standard")
+            target_ref, target_snap = get_user_doc(clean_target)
 
-                st.markdown(
-                    f"👤 **{u_target}** | **Reports:** {v_count} | **Severity:** {severity.title()}"
+            if not target_snap.exists:
+                st.error(
+                    f"Target user '{clean_target}' does not exist."
                 )
-                if categories:
-                    st.caption("Detected: " + ", ".join(categories))
-                st.caption(f'Last reported message: "{last_msg}"')
-
-                c1, c2, c3, c4 = st.columns(4)
-
-                with c1:
-                    if st.button("⚠️ Warn", key=f"warn_{rep.id}"):
-                        db.collection("user_warnings").document(
-                            u_target
-                        ).set({
-                            "message": (
-                                "You have been flagged for inappropriate "
-                                "language. Please follow the community rules."
-                            ),
-                            "time": datetime.now(timezone.utc).isoformat()
-                        })
-
-                        db.collection("violations").document(
-                            rep.id
-                        ).delete()
-
-                        st.success(f"Warning sent to {u_target}!")
-
-                with c2:
-                    if st.button("⏸️ Suspend", key=f"sus_{rep.id}"):
-                        db.collection("account_actions").document(
-                            u_target
-                        ).set({
-                            "type": "suspended",
-                            "reason": (
-                                f"Repeated inappropriate language "
-                                f"({v_count} times)."
-                            ),
-                            "timestamp": datetime.now(timezone.utc).isoformat()
-                        })
-
-                        db.collection("violations").document(
-                            rep.id
-                        ).delete()
-
-                        st.success(f"Suspended {u_target}!")
-
-                with c3:
-                    if st.button("🚫 Ban", key=f"ban_{rep.id}"):
-                        db.collection("account_actions").document(
-                            u_target
-                        ).set({
-                            "type": "banned",
-                            "reason": (
-                                f"Exceeded inappropriate behaviour limit "
-                                f"({v_count} violations)."
-                            ),
-                            "timestamp": datetime.now(timezone.utc).isoformat()
-                        })
-
-                        db.collection("violations").document(
-                            rep.id
-                        ).delete()
-
-                        st.success(f"Banned {u_target}!")
-
-                with c4:
-                    if st.button("❌ Dismiss", key=f"dismiss_{rep.id}"):
-                        db.collection("violations").document(
-                            rep.id
-                        ).delete()
-
-                        st.success(f"Report dismissed for {u_target}!")
-
-                st.markdown("---")
-
-        target_user = st.text_input(
-            "Target Username",
-            key="admin_target"
-        )
-
-        action_type = st.selectbox(
-            "Action",
-            [
-                "Ban Account",
-                "Suspend Account",
-                "Unban / Remove Action",
-                "Make Admin (Moderator)",
-                "Make Super Admin",
-                "Remove Admin Role"
-            ]
-        )
-
-        action_reason = st.text_area(
-            "Reason",
-            key="admin_reason"
-        )
-
-        if st.button("Apply Action", use_container_width=True):
-            clean_target = target_user.strip()
-
-            if not clean_target:
-                st.error("Please enter a username.")
 
             else:
-                target_ref, target_snap = get_user_doc(clean_target)
+                target_data = target_snap.to_dict()
+                target_admin_role = target_data.get(
+                    "admin_role", "user"
+                )
 
-                if not target_snap.exists:
-                    st.error(
-                        f"Target user '{clean_target}' does not exist."
+                if (
+                    action_type in ["Ban Account", "Suspend Account"]
+                    and (
+                        clean_target == "MoltenSpy"
+                        or target_admin_role == "super_admin"
                     )
+                ):
+                    st.error("You cannot restrict a super administrator.")
 
                 else:
-                    target_data = target_snap.to_dict()
-                    target_admin_role = target_data.get(
-                        "admin_role", "user"
-                    )
+                    if action_type == "Unban / Remove Action":
+                        db.collection("account_actions").document(
+                            clean_target
+                        ).delete()
 
-                    if (
-                        action_type in ["Ban Account", "Suspend Account"]
-                        and (
-                            clean_target == "MoltenSpy"
-                            or target_admin_role == "super_admin"
+                        st.success(
+                            f"Restrictions removed for {clean_target}."
                         )
-                    ):
-                        st.error("You cannot restrict a super administrator.")
+
+                    elif action_type == "Make Admin (Moderator)":
+                        target_ref.set(
+                            {"admin_role": "admin"},
+                            merge=True
+                        )
+
+                        st.success(
+                            f"{clean_target} is now an Admin."
+                        )
+
+                    elif action_type == "Make Super Admin":
+                        if user_name == "MoltenSpy":
+                            target_ref.set(
+                                {"admin_role": "super_admin"},
+                                merge=True
+                            )
+
+                            st.success(
+                                f"{clean_target} is now a Super Admin."
+                            )
+                        else:
+                            st.error(
+                                "Only the authorized administrator "
+                                "can appoint Super Admins."
+                            )
+
+                    elif action_type == "Remove Admin Role":
+                        target_ref.set(
+                            {"admin_role": "user"},
+                            merge=True
+                        )
+
+                        st.success(
+                            f"Admin role removed for {clean_target}."
+                        )
 
                     else:
-                        if action_type == "Unban / Remove Action":
-                            db.collection("account_actions").document(
-                                clean_target
-                            ).delete()
+                        status_text = (
+                            "banned"
+                            if action_type == "Ban Account"
+                            else "suspended"
+                        )
 
-                            st.success(
-                                f"Restrictions removed for {clean_target}."
-                            )
+                        db.collection("account_actions").document(
+                            clean_target
+                        ).set({
+                            "type": status_text,
+                            "reason": (
+                                action_reason.strip()
+                                if action_reason.strip()
+                                else "Violation of terms."
+                            ),
+                            "timestamp": datetime.now(
+                                timezone.utc
+                            ).isoformat()
+                        })
 
-                        elif action_type == "Make Admin (Moderator)":
-                            target_ref.set(
-                                {"admin_role": "admin"},
-                                merge=True
-                            )
+                        st.success(
+                            f"Account '{clean_target}' is now "
+                            f"{status_text}."
+                        )
 
-                            st.success(
-                                f"{clean_target} is now an Admin."
-                            )
-
-                        elif action_type == "Make Super Admin":
-                            if user_name == "MoltenSpy":
-                                target_ref.set(
-                                    {"admin_role": "super_admin"},
-                                    merge=True
-                                )
-
-                                st.success(
-                                    f"{clean_target} is now a Super Admin."
-                                )
-                            else:
-                                st.error(
-                                    "Only the authorized administrator "
-                                    "can appoint Super Admins."
-                                )
-
-                        elif action_type == "Remove Admin Role":
-                            target_ref.set(
-                                {"admin_role": "user"},
-                                merge=True
-                            )
-
-                            st.success(
-                                f"Admin role removed for {clean_target}."
-                            )
-
-                        else:
-                            status_text = (
-                                "banned"
-                                if action_type == "Ban Account"
-                                else "suspended"
-                            )
-
-                            db.collection("account_actions").document(
-                                clean_target
-                            ).set({
-                                "type": status_text,
-                                "reason": (
-                                    action_reason.strip()
-                                    if action_reason.strip()
-                                    else "Violation of terms."
-                                ),
-                                "timestamp": datetime.now(
-                                    timezone.utc
-                                ).isoformat()
-                            })
-
-                            st.success(
-                                f"Account '{clean_target}' is now "
-                                f"{status_text}."
-                            )
-
-        st.markdown("---")
+    st.markdown("---")
 
 
 
@@ -1350,6 +1350,8 @@ is_admin_user = user_name == "MoltenSpy" or current_admin_role in ["admin", "sup
 nav_options = ["Solo Study / AI Chat", "👥 Friends & Study Groups"]
 if is_admin_user:
     nav_options.append("👑 Admin Panel")
+elif st.session_state.get("app_mode") == "👑 Admin Panel":
+    st.session_state["app_mode"] = "Solo Study / AI Chat"
 
 
 with st.sidebar:
@@ -1364,33 +1366,34 @@ with st.sidebar:
 
     st.markdown("---")
 
-    st.subheader("👤 Profile Picture")
+    with st.expander("👤 Profile", expanded=False):
+        st.subheader("👤 Profile Picture")
 
-    uploaded_profile = st.file_uploader(
-        "Upload Photo",
-        type=["png", "jpg", "jpeg"],
-        key="sidebar_profile_uploader"
-    )
-
-    if uploaded_profile:
-        pic_bytes = base64.b64encode(
-            uploaded_profile.read()
-        ).decode("utf-8")
-
-        st.session_state["profile_pic"] = (
-            f"data:image/png;base64,{pic_bytes}"
+        uploaded_profile = st.file_uploader(
+            "Upload Photo",
+            type=["png", "jpg", "jpeg"],
+            key="sidebar_profile_uploader"
         )
 
-        save_user_session()
-        st.success("Profile picture updated!")
+        if uploaded_profile:
+            pic_bytes = base64.b64encode(
+                uploaded_profile.read()
+            ).decode("utf-8")
 
-    if st.session_state["profile_pic"]:
-        st.image(
-            st.session_state["profile_pic"],
-            width=80
-        )
+            st.session_state["profile_pic"] = (
+                f"data:image/png;base64,{pic_bytes}"
+            )
 
-    st.markdown("---")
+            save_user_session()
+            st.success("Profile picture updated!")
+
+        if st.session_state["profile_pic"]:
+            st.image(
+                st.session_state["profile_pic"],
+                width=80
+            )
+
+        st.markdown("---")
 
     st.subheader("⚙️ Account Settings")
 
