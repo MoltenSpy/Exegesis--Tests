@@ -929,6 +929,9 @@ if not st.session_state["logged_in"]:
 user_name = st.session_state["user_name"]
 user_role = st.session_state["account_type"]
 
+# Load the signed-in user's profile before reading the date of birth.
+user_doc_ref, user_doc_snapshot = get_user_doc(user_name)
+
 # Determine adult mode from the date of birth recorded during registration.
 _user_profile_for_age = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
 _birth_date_value = _user_profile_for_age.get("birth_date", "")
@@ -947,7 +950,6 @@ st.session_state["is_adult_user"] = is_adult_user
 # =====================================================================
 # SECTION 8: AUTOMATED BIRTHDAY & 18TH MILESTONE CHECKERS
 # =====================================================================
-user_doc_ref, user_doc_snapshot = get_user_doc(user_name)
 
 if user_doc_snapshot.exists:
     u_info = user_doc_snapshot.to_dict()
