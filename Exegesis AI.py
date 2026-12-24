@@ -1087,30 +1087,17 @@ if user_role == "Student Portal":
             st.rerun()
 
         st.stop()
-        # =====================================================================
-# SECTION 11: SIDEBAR NAVIGATION & ADMIN CONTROLS
-# =====================================================================
-with st.sidebar:
-    st.title("Exegesis AI")
-
-    st.session_state["app_mode"] = st.radio(
-        "Navigate",
-        ["Solo Study / AI Chat", "👥 Friends & Study Groups"],
-        label_visibility="collapsed"
-    )
-
-    st.markdown("---")
-
-    current_user_doc = (
-        user_doc_snapshot.to_dict()
-        if user_doc_snapshot.exists else {}
-    )
-
+        
+def render_admin_panel():
+    """Render the moderation and account administration workspace."""
+    current_user_doc = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
     current_admin_role = current_user_doc.get("admin_role", "user")
+    if user_name != "MoltenSpy" and current_admin_role not in ["admin", "super_admin"]:
+        st.error("You do not have permission to access the Admin Panel.")
+        return
 
-    if user_name == "MoltenSpy" or current_admin_role in [
-        "admin", "super_admin"
-    ]:
+    st.title("👑 Admin Center")
+    st.caption("Moderation, reports, feedback and account permissions.")
         st.subheader("👑 Admin Control Panel")
 
         feedbacks = list(db.collection("feedbacks").stream())
@@ -1350,6 +1337,32 @@ with st.sidebar:
                             )
 
         st.markdown("---")
+
+
+
+# =====================================================================
+# SECTION 11: SIDEBAR NAVIGATION & ADMIN CONTROLS
+# =====================================================================
+# Resolve admin permissions once and expose the Admin Panel only to authorized accounts.
+current_user_doc = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
+current_admin_role = current_user_doc.get("admin_role", "user")
+is_admin_user = user_name == "MoltenSpy" or current_admin_role in ["admin", "super_admin"]
+nav_options = ["Solo Study / AI Chat", "👥 Friends & Study Groups"]
+if is_admin_user:
+    nav_options.append("👑 Admin Panel")
+
+
+with st.sidebar:
+    st.markdown('<div class="exegesis-sidebar-brand"><span class="exegesis-brand-mark">✦</span><span>EXEGESIS <b>AI</b></span></div>', unsafe_allow_html=True)
+    st.caption("Your space to think, learn and create")
+
+    st.session_state["app_mode"] = st.radio(
+        "WORKSPACE",
+        nav_options,
+        label_visibility="collapsed"
+    )
+
+    st.markdown("---")
 
     st.subheader("👤 Profile Picture")
 
@@ -2336,7 +2349,7 @@ def render_solo_study_chat():
         student_location = student_data.get("school_location", "")
         student_grade = student_data.get("grade", "")
         student_section = student_data.get("section", "")
-        with st.expander(f"📚 Homework & Tasks — {student_grade}, Section {student_section}", expanded=True):
+        with st.expander(f"📚 Homework & Tasks — {student_grade}, Section {student_section}", expanded=False):
             st.subheader("Assigned Homework & Tasks")
             student_tasks = get_class_records("assignments", student_school, student_location, student_grade, student_section)
             if student_tasks:
@@ -3331,7 +3344,11 @@ def render_group_study_chats():
 # =====================================================================
 # SECTION 17: EXECUTE ACTIVE WORKSPACE MODE
 # =====================================================================
-if st.session_state["app_mode"] == "Solo Study / AI Chat":
+if st.session_state["app_mode"] == "👑 Admin Panel":
+
+    render_admin_panel()
+
+elif st.session_state["app_mode"] == "Solo Study / AI Chat":
 
     render_solo_study_chat()
 
