@@ -1361,7 +1361,7 @@ with st.sidebar:
     st.session_state["app_mode"] = st.radio(
         "WORKSPACE",
         nav_options,
-        label_visibility="collapsed"
+        label_visibility="visible"
     )
 
     st.markdown("---")
