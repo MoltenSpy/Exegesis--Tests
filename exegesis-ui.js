@@ -108,9 +108,48 @@ input::placeholder, textarea::placeholder { color:#9ca6b8 !important; opacity:1 
   border-radius:18px !important; padding:13px 16px; margin-bottom:12px;
 }
 [data-testid="stChatMessage"] * { color:var(--ex-text) !important; }
+/* Chat composer: refined, pill-shaped surface with a clear focus state. */
 [data-testid="stChatInput"] {
-  background:#1b202a !important; border:1px solid #3a4354 !important;
-  border-radius:18px !important; box-shadow:0 8px 28px rgba(0,0,0,.28);
+  width:min(100%, 920px) !important;
+  margin:0 auto 10px !important;
+  padding:7px 9px !important;
+  background:linear-gradient(145deg,#242a39,#191e29) !important;
+  border:1px solid #47425f !important;
+  border-radius:24px !important;
+  box-shadow:0 10px 30px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.045) !important;
+  transition:border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+}
+[data-testid="stChatInput"]:focus-within {
+  border-color:#8879e7 !important;
+  box-shadow:0 0 0 3px rgba(136,121,231,.15), 0 12px 34px rgba(0,0,0,.34) !important;
+}
+[data-testid="stChatInput"] > div {
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+[data-testid="stChatInput"] textarea {
+  min-height:43px !important; max-height:150px !important;
+  padding:11px 13px !important;
+  background:transparent !important; border:0 !important;
+  color:#f3f4fa !important; font-size:15px !important;
+  line-height:1.45 !important; box-shadow:none !important;
+}
+[data-testid="stChatInput"] textarea:focus {
+  border:0 !important; box-shadow:none !important; outline:none !important;
+}
+[data-testid="stChatInput"] button {
+  min-width:36px !important; min-height:36px !important;
+  width:36px !important; height:36px !important;
+  border-radius:13px !important;
+  background:linear-gradient(145deg,#8274e5,#5f52c1) !important;
+  border:1px solid rgba(190,181,255,.42) !important;
+  color:#fff !important; box-shadow:0 4px 12px rgba(91,76,190,.28) !important;
+  transition:transform .16s ease, filter .16s ease !important;
+}
+[data-testid="stChatInput"] button:hover {
+  transform:translateY(-1px); filter:brightness(1.12);
+}
+[data-testid="stChatInput"] button:disabled {
+  opacity:.55 !important; filter:saturate(.6);
 }
 [data-testid="stMetric"] {
   background:var(--ex-panel) !important; border:1px solid var(--ex-border);
@@ -120,9 +159,50 @@ input::placeholder, textarea::placeholder { color:#9ca6b8 !important; opacity:1 
 [data-testid="stAlert"] { border-radius:14px; }
 hr { border-color:#30384a !important; }
 @media(max-width:700px) {
-  [data-testid="stSidebar"] { min-width:260px !important; max-width:260px !important; }
-  [data-testid="stMainBlockContainer"] { padding:1rem .8rem 5rem; }
-  .exegesis-hero { padding:20px; border-radius:17px; }
+  [data-testid="stSidebar"] { min-width:235px !important; max-width:235px !important; }
+  [data-testid="stMainBlockContainer"] {
+    width:100% !important; max-width:100% !important;
+    padding: .85rem .7rem 5rem !important;
+  }
+  [data-testid="stMainBlockContainer"] h1 { font-size:1.55rem !important; line-height:1.18 !important; }
+  [data-testid="stMainBlockContainer"] h2 { font-size:1.28rem !important; }
+  [data-testid="stMainBlockContainer"] h3 { font-size:1.08rem !important; }
+  [data-testid="stMainBlockContainer"] p,
+  [data-testid="stMainBlockContainer"] li { font-size:.92rem !important; }
+  .exegesis-hero {
+    min-height:0; padding:17px 18px; margin:5px 0 15px;
+    border-radius:16px;
+  }
+  .exegesis-hero-title { font-size:clamp(19px,5.3vw,25px); }
+  .exegesis-hero-subtitle { font-size:13px; }
+  [data-testid="stVerticalBlockBorderWrapper"] { padding:10px 11px; border-radius:14px !important; }
+  [data-testid="stChatInput"] {
+    width:calc(100% - 8px) !important; margin:0 auto 7px !important;
+    padding:5px 6px !important; border-radius:19px !important;
+  }
+  [data-testid="stChatInput"] textarea {
+    min-height:39px !important; max-height:110px !important;
+    padding:9px 8px !important; font-size:14px !important;
+  }
+  [data-testid="stChatInput"] button {
+    width:32px !important; height:32px !important; min-width:32px !important;
+    min-height:32px !important; border-radius:11px !important;
+  }
+  [data-testid="stChatMessage"] { padding:10px 11px !important; border-radius:14px !important; }
+  [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+    padding:8px 9px; font-size:13px !important;
+  }
+  .exegesis-sticky-disclaimer {
+    min-height:23px !important; padding:4px 8px !important;
+    font-size:10px !important; line-height:1.15 !important;
+  }
+  div[data-testid="stBottom"] { bottom:24px !important; }
+}
+@media(max-width:390px) {
+  [data-testid="stSidebar"] { min-width:220px !important; max-width:220px !important; }
+  [data-testid="stMainBlockContainer"] { padding-left:.55rem !important; padding-right:.55rem !important; }
+  .exegesis-hero { padding:14px 15px; }
+  [data-testid="stChatInput"] textarea { font-size:13px !important; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; } }
 `;
