@@ -2258,79 +2258,6 @@ DAILY_FACTS = [
 ]
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def get_image_models():
-    """Return image-generation models currently listed by OpenRouter."""
-    try:
-        response = requests.get("https://openrouter.ai/api/v1/images/models", timeout=12)
-        response.raise_for_status()
-        entries = response.json().get("data", [])
-        return sorted({
-            str(item.get("id", "")).strip()
-            for item in entries
-            if str(item.get("id", "")).strip()
-        })
-    except (requests.RequestException, ValueError, TypeError):
-        return []
-
-
-def render_image_generator():
-    """Opt-in image generation using a currently listed free OpenRouter model."""
-    with st.expander("🎨 Generate an Image", expanded=False):
-        st.caption("Describe an image and create it. Image generation may use your OpenRouter credits; check the selected model's pricing before creating.")
-        image_prompt = st.text_area(
-            "Describe the image you want",
-            placeholder="A glowing futuristic city beneath a violet moon...",
-            key="exegesis_image_prompt",
-            max_chars=1800,
-            height=90
-        )
-        image_models = get_image_models()
-        if not image_models:
-            st.info("No image-generation models are currently listed by OpenRouter. Please try again later.")
-            return
-        selected_model = st.selectbox("Image model", image_models, key="exegesis_image_model")
-        if st.button("✨ Create Image", key="exegesis_create_image", use_container_width=True):
-            if not image_prompt.strip():
-                st.warning("Please describe the image first.")
-                return
-            with st.spinner("Creating your image..."):
-                try:
-                    response = requests.post(
-                        "https://openrouter.ai/api/v1/images",
-                        headers={"Authorization": f"Bearer {FULL_API_KEY}", "Content-Type": "application/json"},
-                        json={"model": selected_model, "prompt": image_prompt.strip(), "response_format": "b64_json", "n": 1},
-                        timeout=180
-                    )
-                    payload = response.json()
-                    response.raise_for_status()
-                    image_item = (payload.get("data") or [{}])[0]
-                    image_b64 = image_item.get("b64_json", "")
-                    image_url = image_item.get("url", "")
-                    if image_b64:
-                        media_type = image_item.get("media_type", "image/png")
-                        image_data = f"data:{media_type};base64,{image_b64}"
-                    elif image_url:
-                        image_data = image_url
-                    else:
-                        raise ValueError("The image service returned no image.")
-                    st.image(image_data, caption="Generated with Exegesis AI", use_container_width=True)
-                    st.session_state["messages"].append({
-                        "role": "assistant",
-                        "content": f"🎨 Generated image for: {image_prompt.strip()}",
-                        "file_data": image_data,
-                        "file_type": "image/png",
-                        "file_name": "exegesis-generated-image.png"
-                    })
-                    save_user_session()
-                except requests.Timeout:
-                    st.error("Image generation took too long. Please try again.")
-                except requests.RequestException:
-                    st.error("The image service is unavailable right now. Please try again later.")
-                except (ValueError, KeyError, IndexError):
-                    st.error("The image service did not return a usable image. Please try again.")
-
-
 def render_solo_study_chat():
 
     st.title(get_personalised_welcome())
@@ -2345,7 +2272,6 @@ def render_solo_study_chat():
     with st.container(border=True):
         st.markdown("### 💡 Daily Fact")
         st.write(DAILY_FACTS[_fact_index])
-    render_image_generator()
 
     if user_role == "Student Portal" and not is_adult_user:
         student_data = user_doc_snapshot.to_dict() if user_doc_snapshot.exists else {}
